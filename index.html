@@ -1,0 +1,354 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DigiBouquet — Design & Send a Digital Flower Bouquet</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-paper: #FAF6F0;
+      --ink: #24332C;
+      --muted: #5C6B63;
+      --accent: #B85D62;
+      --sage: #3B5949;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    .font-serif-editorial {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+    .bg-mood-blush {
+      background: radial-gradient(circle at 50% 30%, #FFF7F5 0%, #F7E8E6 55%, #EFE0DC 100%);
+    }
+    .bg-mood-garden {
+      background: radial-gradient(circle at 50% 30%, #F5FAF6 0%, #E5EFE7 55%, #D7E5DA 100%);
+    }
+    .bg-mood-midnight {
+      background: radial-gradient(circle at 50% 30%, #24303C 0%, #18212B 60%, #10171F 100%);
+      color: #F4EFE8;
+    }
+    .bg-mood-parchment {
+      background: radial-gradient(circle at 50% 30%, #FCF9F3 0%, #F4ECE0 60%, #EAE0CF 100%);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(1.2deg); }
+    }
+    .bouquet-float {
+      animation: floatSlow 5.5s ease-in-out infinite;
+    }
+    @keyframes petalFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+      15% { opacity: 0.75; }
+      85% { opacity: 0.75; }
+      100% { transform: translateY(420px) rotate(220deg); opacity: 0; }
+    }
+    .falling-petal {
+      position: absolute;
+      top: -20px;
+      pointer-events: none;
+      animation: petalFall linear infinite;
+    }
+    .card-classic {
+      background: #FFFDF8;
+      border: 1px solid #E5DCCB;
+      color: #2B332E;
+    }
+    .card-blush {
+      background: linear-gradient(145deg, #FFF7F8 0%, #FBECEE 100%);
+      border: 1px solid #ECCFD4;
+      color: #46262B;
+    }
+    .card-vintage {
+      background: #F4EBD9;
+      border: 1px dashed #B59F7D;
+      color: #3D3122;
+    }
+    .card-midnight {
+      background: linear-gradient(145deg, #1E2833 0%, #141B23 100%);
+      border: 1px solid #C5A46D;
+      color: #F6EFE2;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-inner" class="bg-[#24332C] text-[#FAF6F0] text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+      <span id="toast-msg">Copied!</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-[#E6DEC8] bg-[#FAF6F0]/90 backdrop-blur-sm sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <button id="brand-btn" class="flex items-center gap-2 text-left group">
+        <span class="w-8 h-8 rounded-full bg-[#3B5949] text-[#FAF6F0] flex items-center justify-center text-base shadow-sm group-hover:scale-105 transition-transform">💐</span>
+        <div>
+          <span class="font-serif-editorial text-xl font-bold tracking-tight text-[#24332C]">DigiBouquet</span>
+          <span class="hidden sm:inline-block text-xs text-[#6B7A72] ml-2">Digital Floral Studio</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-mode-toggle" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-full border border-[#D7CEBC] hover:bg-[#EFE8DA] transition-colors">
+          Preview Reveal
+        </button>
+        <button id="btn-reset" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-full text-[#6B7A72] hover:text-[#24332C] hover:bg-[#EFE8DA] transition-colors">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8">
+
+    <!-- BUILDER VIEW -->
+    <div id="builder-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- Left: Controls Panel -->
+      <div class="lg:col-span-7 bg-white/80 border border-[#E6DEC8] rounded-3xl shadow-sm p-4 sm:p-6">
+        <!-- Step Tabs -->
+        <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-3 mb-5 border-b border-[#EFE8DA]" aria-label="Bouquet Steps">
+          <button data-step="1" class="step-tab flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all bg-[#3B5949] text-white shadow-sm">
+            1. Flowers
+          </button>
+          <button data-step="2" class="step-tab flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#EAE1D0]">
+            2. Wrap &amp; Greens
+          </button>
+          <button data-step="3" class="step-tab flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#EAE1D0]">
+            3. Note Card
+          </button>
+          <button data-step="4" class="step-tab flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#EAE1D0]">
+            4. Share
+          </button>
+        </nav>
+
+        <!-- STEP 1: FLOWERS -->
+        <section id="step-1" class="step-panel space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-serif-editorial text-2xl font-semibold text-[#24332C]">Pick Your Blooms</h2>
+              <p class="text-xs sm:text-sm text-[#5C6B63]">Select up to 15 stems. Tap + to add flowers to your arrangement.</p>
+            </div>
+            <div class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#F3EDE2] text-[#3B5949]">
+              <span id="stem-count">5</span> / 15 stems
+            </div>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-xs font-medium text-[#6B7A72]">Quick presets:</span>
+            <button data-preset="romance" class="preset-btn text-xs px-2.5 py-1 rounded-full border border-[#E2D8C6] hover:bg-[#F7EFEA] hover:border-[#B85D62] transition-colors">Soft Romance</button>
+            <button data-preset="sunshine" class="preset-btn text-xs px-2.5 py-1 rounded-full border border-[#E2D8C6] hover:bg-[#FDF8E6] hover:border-[#D49A2A] transition-colors">Sunny Cheer</button>
+            <button data-preset="calm" class="preset-btn text-xs px-2.5 py-1 rounded-full border border-[#E2D8C6] hover:bg-[#EFF5F1] hover:border-[#3B5949] transition-colors">Calm &amp; Apology</button>
+          </div>
+
+          <div id="flower-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- STEP 2: GREENERY & WRAP -->
+        <section id="step-2" class="step-panel hidden space-y-6">
+          <div>
+            <h2 class="font-serif-editorial text-2xl font-semibold text-[#24332C]">Greenery &amp; Wrapping</h2>
+            <p class="text-xs sm:text-sm text-[#5C6B63]">Frame your blooms with fresh foliage and a custom paper wrap.</p>
+          </div>
+
+          <div class="space-y-2.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C6B63]">Foliage Style</label>
+            <div id="greenery-options" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C6B63]">Wrapping Paper &amp; Ribbon</label>
+            <div id="wrap-options" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C6B63]">Backdrop Mood</label>
+            <div id="mood-options" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: NOTE CARD -->
+        <section id="step-3" class="step-panel hidden space-y-5">
+          <div>
+            <h2 class="font-serif-editorial text-2xl font-semibold text-[#24332C]">Write Your Note Card</h2>
+            <p class="text-xs sm:text-sm text-[#5C6B63]">Add a heartfelt message and pick a card aesthetic.</p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C6B63]">Card Style</label>
+            <div id="card-style-options" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="input-to" class="block text-xs font-medium text-[#4C5C54] mb-1">To (Recipient)</label>
+              <input id="input-to" type="text" maxlength="40" placeholder="e.g. Ayesha" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD4C3] bg-[#FCFBF8] text-sm focus:outline-none focus:ring-2 focus:ring-[#3B5949]/30 focus:border-[#3B5949]" />
+            </div>
+            <div>
+              <label for="input-from" class="block text-xs font-medium text-[#4C5C54] mb-1">From (Your Name)</label>
+              <input id="input-from" type="text" maxlength="40" placeholder="e.g. Ali" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD4C3] bg-[#FCFBF8] text-sm focus:outline-none focus:ring-2 focus:ring-[#3B5949]/30 focus:border-[#3B5949]" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="input-msg" class="block text-xs font-medium text-[#4C5C54]">Your Message</label>
+              <span id="msg-counter" class="text-xs text-[#7D8A82]">0 / 240</span>
+            </div>
+            <textarea id="input-msg" rows="4" maxlength="240" placeholder="Write something warm, sweet, or thoughtful..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD4C3] bg-[#FCFBF8] text-sm focus:outline-none focus:ring-2 focus:ring-[#3B5949]/30 focus:border-[#3B5949] resize-none"></textarea>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button data-note="Thinking of you today and sending a little sunshine your way." class="note-chip text-xs px-2.5 py-1 rounded-full bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#E7DEC9]">Just Because</button>
+              <button data-note="Wishing you the happiest birthday filled with love, laughter, and warm moments!" class="note-chip text-xs px-2.5 py-1 rounded-full bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#E7DEC9]">Birthday</button>
+              <button data-note="I'm truly sorry for earlier. You mean a lot to me, and I hope these flowers bring a smile." class="note-chip text-xs px-2.5 py-1 rounded-full bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#E7DEC9]">Apology</button>
+              <button data-note="Thank you for always being so kind and supportive. Grateful for you!" class="note-chip text-xs px-2.5 py-1 rounded-full bg-[#F3EDE2] text-[#4C5C54] hover:bg-[#E7DEC9]">Thank You</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 4: SHARE & EXPORT -->
+        <section id="step-4" class="step-panel hidden space-y-5">
+          <div>
+            <h2 class="font-serif-editorial text-2xl font-semibold text-[#24332C]">Your Bouquet is Ready!</h2>
+            <p class="text-xs sm:text-sm text-[#5C6B63]">Share the private link or download your bouquet as an image to send on WhatsApp or Instagram.</p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[#F7F2E8] border border-[#E5DCCB] space-y-3">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C6B63]">Shareable Bouquet Link</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="share-url-input" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-white border border-[#DDD4C3] text-xs text-[#4C5C54] select-all focus:outline-none" />
+              <button id="btn-copy-link" class="px-4 py-2 rounded-xl bg-[#3B5949] hover:bg-[#2F473A] text-white text-sm font-medium transition-colors whitespace-nowrap">
+                Copy Link
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="btn-download-png" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#B85D62] hover:bg-[#A14D52] text-white text-sm font-medium shadow-sm transition-colors">
+              <span>Download Bouquet PNG</span>
+            </button>
+            <button id="btn-open-reveal" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-[#3B5949] text-[#3B5949] hover:bg-[#EFF5F1] text-sm font-medium transition-colors">
+              <span>Open Reveal Experience</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Step Footer Navigation -->
+        <div class="flex items-center justify-between pt-5 mt-6 border-t border-[#EFE8DA]">
+          <button id="btn-prev" class="px-4 py-2 rounded-xl text-sm font-medium text-[#5C6B63] hover:bg-[#F3EDE2] disabled:opacity-40 disabled:pointer-events-none transition-colors">
+            ← Back
+          </button>
+          <button id="btn-next" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-[#3B5949] hover:bg-[#2E4639] text-white shadow-sm transition-colors">
+            Next Step →
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Live Bouquet Preview -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20">
+        <div id="preview-stage" class="bg-mood-blush rounded-3xl border border-[#E6DEC8] shadow-sm p-5 sm:p-6 relative overflow-hidden flex flex-col items-center justify-between min-h-[470px]">
+          <div class="w-full flex items-center justify-between z-10">
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-white/70 backdrop-blur-sm text-[#3B5949]">Live Preview</span>
+            <button id="btn-shuffle" class="text-xs font-medium px-2.5 py-1 rounded-full bg-white/70 backdrop-blur-sm text-[#4C5C54] hover:bg-white transition-colors" title="Rearrange stems">
+              ↻ Shuffle Stems
+            </button>
+          </div>
+
+          <!-- SVG Bouquet Container -->
+          <div id="bouquet-svg-wrap" class="w-full max-w-[320px] my-2 bouquet-float z-10 flex items-center justify-center">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <!-- Mini Card Preview -->
+          <div id="mini-card-preview" class="w-full max-w-[300px] rounded-2xl p-3.5 shadow-sm z-10 card-classic transition-all">
+            <div class="text-[11px] uppercase tracking-wider opacity-70 mb-0.5">To: <span id="preview-to" class="font-semibold">Someone Special</span></div>
+            <p id="preview-msg" class="font-serif-editorial italic text-base leading-snug line-clamp-2">Thinking of you today and sending a little sunshine your way.</p>
+            <div class="text-[11px] text-right mt-1.5 opacity-75">With love, <span id="preview-from" class="font-semibold">Me</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVEAL / RECIPIENT VIEW -->
+    <div id="reveal-view" class="hidden max-w-2xl mx-auto">
+      <div id="reveal-stage" class="bg-mood-blush rounded-3xl border border-[#E6DEC8] shadow-md p-6 sm:p-10 relative overflow-hidden min-h-[540px] flex flex-col items-center justify-center text-center">
+        <div id="petals-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+        <!-- Envelope Closed State -->
+        <div id="envelope-gate" class="relative z-10 space-y-5 max-w-sm">
+          <div class="w-20 h-20 mx-auto rounded-full bg-white/85 shadow-sm flex items-center justify-center text-4xl animate-bounce">💌</div>
+          <div class="space-y-2">
+            <p class="text-xs uppercase tracking-widest font-semibold opacity-75">A Digital Bouquet For You</p>
+            <h1 class="font-serif-editorial text-3xl sm:text-4xl font-bold">For <span id="gate-to">You</span></h1>
+            <p class="text-sm opacity-80">Someone hand-picked these flowers and wrote you a personal note.</p>
+          </div>
+          <button id="btn-open-envelope" class="px-6 py-3 rounded-full bg-[#3B5949] hover:bg-[#2B4336] text-white font-medium shadow-md transition-transform hover:scale-105">
+            Open Your Bouquet 💐
+          </button>
+        </div>
+
+        <!-- Opened Bouquet State -->
+        <div id="reveal-opened" class="hidden relative z-10 w-full flex flex-col items-center space-y-5">
+          <div id="reveal-bouquet-wrap" class="w-full max-w-[330px] bouquet-float"></div>
+
+          <div id="reveal-card" class="w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-md text-left card-classic">
+            <div class="text-xs uppercase tracking-widest opacity-70 mb-2">To <span id="reveal-to" class="font-semibold">Someone Special</span>,</div>
+            <p id="reveal-msg" class="font-serif-editorial text-xl sm:text-2xl leading-relaxed italic"></p>
+            <div class="text-sm text-right mt-4 opacity-80">With warmth, <span id="reveal-from" class="font-semibold">Me</span></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button id="btn-reveal-download" class="px-4 py-2 rounded-full bg-white/85 hover:bg-white text-[#24332C] text-xs sm:text-sm font-medium shadow-sm transition-colors">
+              Save Bouquet PNG
+            </button>
+            <button id="btn-back-to-studio" class="px-4 py-2 rounded-full bg-[#3B5949] hover:bg-[#2B4336] text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
+              Make Your Own Bouquet
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ---- CATALOG DATA ----
+    const FLOWERS = [
+      { id: 'rose', name: 'Velvet Rose', meaning: 'Love & Affection', color: '#C94A58', accent: '#8F2430', center: '#F7B2B7' },
+      { id: 'peony', name: 'Blush Peony', meaning: 'Warmth & Romance', color: '#F29CB0', accent: '#D46A84', center: '#FCE1E8' },
+      { id: 'tulip', name: 'Coral Tulip', meaning: 'Fresh Starts & Joy', color: '#EE7B63', accent: '#C44D36', center: '#FBD2C7' },
+      { id: 'sunflower', name: 'Sunflower', meaning: 'Brightness & Cheer', color: '#F4B932', accent: '#D18914', center: '#5A3820' },
+      { id: 'daisy', name: 'White Daisy', meaning: 'Pure Friendship', color: '#FFFFFF', accent: '#E5E1D8', center: '#F3B72F' },
+      { id: 'lily', name: 'Cream Lily', meaning: 'Calm & Devotion', color: '#FFF4E6', accent: '#E6C6A8', center: '#D48A45' },
+      { id: 'lavender', name: 'Lavender', meaning: 'Serenity & Grace', color: '#967BB6', accent: '#6B508E', center: '#CBB8E3' },
+      { id: 'orchid', name: 'Plum Orchid', meaning: 'Admiration & Elegance', color: '#B65E9C', accent: '#7E3268', center: '#F7D3EA' }
+    ];
+
+    const GREENERY = [
+      { id: 'eucalyptus', name: 'Eucalyptus', color: '#6E917D', dark: '#
